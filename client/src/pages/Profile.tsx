@@ -8,6 +8,7 @@ interface Enrollment {
   location: string;
   status: string;
   enrolled_at: string;
+  completed: boolean;
 }
 
 interface ExamRecord {
@@ -77,7 +78,7 @@ export default function Profile() {
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr><th>课程名称</th><th>培训时间</th><th>地点</th><th>状态</th><th>报名时间</th></tr>
+                  <tr><th>课程名称</th><th>培训时间</th><th>地点</th><th>课程状态</th><th>完成状态</th><th>报名时间</th></tr>
                 </thead>
                 <tbody>
                   {data.enrollments.map(e => (
@@ -86,6 +87,7 @@ export default function Profile() {
                       <td>{e.training_time}</td>
                       <td>{e.location}</td>
                       <td><span className={`badge ${statusMap[e.status]?.cls}`}>{statusMap[e.status]?.label}</span></td>
+                      <td>{e.completed ? <span className="badge badge-success">已完成</span> : <span className="badge badge-info">未完成</span>}</td>
                       <td>{e.enrolled_at}</td>
                     </tr>
                   ))}

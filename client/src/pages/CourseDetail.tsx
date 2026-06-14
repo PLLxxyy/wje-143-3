@@ -37,6 +37,7 @@ interface Course {
   materials: Material[];
   enrollments: Enrollment[];
   enrolled: boolean;
+  completed: boolean;
 }
 
 interface Props {
@@ -135,7 +136,10 @@ export default function CourseDetail({ user }: Props) {
         {!isAdmin && !course.enrolled && course.status !== 'completed' && (
           <button className="btn btn-primary" onClick={handleEnroll}>报名参加</button>
         )}
-        {!isAdmin && course.enrolled && (
+        {!isAdmin && course.completed && (
+          <span className="badge badge-success" style={{ fontSize: '14px', padding: '6px 16px' }}>课程已完成</span>
+        )}
+        {!isAdmin && course.enrolled && !course.completed && (
           <span className="badge badge-success" style={{ fontSize: '14px', padding: '6px 16px' }}>已报名此课程</span>
         )}
       </div>

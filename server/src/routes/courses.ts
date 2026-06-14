@@ -21,6 +21,28 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
+function checkCourseCompleted(courseId: number, userId: number): boolean {
+  const course = db.prepare('SELECT status FROM courses WHERE id = ?').get(courseId) as { status: string } | undefined;
+  if (!course || course.status !== 'completed') return false;
+
+  const examCount = db.prepare('SELECT COUNT(*) as cnt FROM exams WHERE course_id = ?').get(courseId) as { cnt: number };
+  if (examCount.cnt === 0) return false;
+
+  const passedCount = db.prepare(`
+    SELECT COUNT(*) as cnt
+    FROM exams e
+    WHERE e.course_id = ?
+      AND EXISTS (
+        SELECT 1 FROM exam_attempts ea
+        WHERE ea.exam_id = e.id
+          AND ea.user_id = ?
+          AND ea.passed = 1
+      )
+  `).get(courseId, userId) as { cnt: number };
+
+  return passedCount.cnt === examCount.cnt;
+}
+
 // Get all courses
 router.get('/', authMiddleware, (req: AuthRequest, res: Response) => {
   try {
@@ -37,7 +59,11 @@ router.get('/', authMiddleware, (req: AuthRequest, res: Response) => {
     if (req.user!.role === 'student') {
       const enrollments = db.prepare('SELECT course_id FROM enrollments WHERE user_id = ?').all(req.user!.id) as { course_id: number }[];
       const enrolledIds = new Set(enrollments.map(e => e.course_id));
-      enriched = enriched.map(c => ({ ...c, enrolled: enrolledIds.has(c.id as number) }));
+      enriched = enriched.map(c => {
+        const enrolled = enrolledIds.has(c.id as number);
+        const completed = enrolled ? checkCourseCompleted(c.id as number, req.user!.id) : false;
+        return { ...c, enrolled, completed };
+      });
     }
 
     res.json(enriched);
@@ -71,8 +97,11 @@ router.get('/:id', authMiddleware, (req: AuthRequest, res: Response) => {
     `).all(req.params.id);
 
     const userEnrolled = db.prepare('SELECT id FROM enrollments WHERE course_id = ? AND user_id = ?').get(req.params.id, req.user!.id);
+    const completed = userEnrolled && req.user!.role === 'student'
+      ? checkCourseCompleted(Number(req.params.id), req.user!.id)
+      : false;
 
-    res.json({ ...course, materials, enrollments, enrolled: !!userEnrolled });
+    res.json({ ...course, materials, enrollments, enrolled: !!userEnrolled, completed });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : '获取课程详情失败';
     res.status(500).json({ error: message });

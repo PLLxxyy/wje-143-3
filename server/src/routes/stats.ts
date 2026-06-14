@@ -69,16 +69,43 @@ router.get('/dashboard', authMiddleware, adminOnly, (req: AuthRequest, res: Resp
   }
 });
 
+function checkCourseCompleted(courseId: number, userId: number): boolean {
+  const course = db.prepare('SELECT status FROM courses WHERE id = ?').get(courseId) as { status: string } | undefined;
+  if (!course || course.status !== 'completed') return false;
+
+  const examCount = db.prepare('SELECT COUNT(*) as cnt FROM exams WHERE course_id = ?').get(courseId) as { cnt: number };
+  if (examCount.cnt === 0) return false;
+
+  const passedCount = db.prepare(`
+    SELECT COUNT(*) as cnt
+    FROM exams e
+    WHERE e.course_id = ?
+      AND EXISTS (
+        SELECT 1 FROM exam_attempts ea
+        WHERE ea.exam_id = e.id
+          AND ea.user_id = ?
+          AND ea.passed = 1
+      )
+  `).get(courseId, userId) as { cnt: number };
+
+  return passedCount.cnt === examCount.cnt;
+}
+
 // Student profile stats
 router.get('/profile', authMiddleware, (req: AuthRequest, res: Response) => {
   try {
-    const enrollments = db.prepare(`
+    const enrollmentsRaw = db.prepare(`
       SELECT e.enrolled_at, c.id as course_id, c.title, c.training_time, c.location, c.status
       FROM enrollments e
       JOIN courses c ON e.course_id = c.id
       WHERE e.user_id = ?
       ORDER BY e.enrolled_at DESC
-    `).all(req.user!.id);
+    `).all(req.user!.id) as Record<string, unknown>[];
+
+    const enrollments = enrollmentsRaw.map(e => ({
+      ...e,
+      completed: checkCourseCompleted(e.course_id as number, req.user!.id)
+    }));
 
     const examHistory = db.prepare(`
       SELECT ea.*, e.title as exam_title, c.title as course_title, e.total_score, e.pass_score

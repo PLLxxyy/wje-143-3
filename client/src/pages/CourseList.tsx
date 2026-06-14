@@ -19,6 +19,7 @@ interface Course {
   creator_name: string;
   enrollment_count: number;
   enrolled?: boolean;
+  completed?: boolean;
 }
 
 interface Props {
@@ -93,7 +94,10 @@ export default function CourseList({ user }: Props) {
               {!isAdmin && !course.enrolled && course.status !== 'completed' && (
                 <button className="btn btn-primary btn-sm" onClick={() => handleEnroll(course.id)}>报名参加</button>
               )}
-              {!isAdmin && course.enrolled && (
+              {!isAdmin && course.completed && (
+                <span className="badge badge-success">已完成</span>
+              )}
+              {!isAdmin && course.enrolled && !course.completed && (
                 <span className="badge badge-success">已报名</span>
               )}
               <Link to={`/courses/${course.id}`} className="btn btn-secondary btn-sm" style={{ marginLeft: '8px' }}>查看详情</Link>
